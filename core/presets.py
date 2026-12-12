@@ -200,10 +200,83 @@ I19-B27     (XIAO GND pin, row 19, down to the ground row 27)
     ),
 )
 
+MOSFET_INA219_TESTER = Circuit(
+    label="MOSFET + INA219 Tester (ESP32-C3, Deyue 400)",
+    board="deyue_400_solderless",
+    # Breadboard layout for device/c3/ina-mosfet-tests/ina-mosfet-tests.ino:
+    # - M1: ESP32-C3 Super Mini (0.42" OLED), USB-C at top, straddling the
+    #   center gap on columns C and G (rows 2-9). Left header: GPIO5 (SDA, C2),
+    #   GPIO6 (SCL, C3), GPIO7-10/20/21 (nc). Right header: 5V (G2), GND (G3),
+    #   3V3 (G4), GPIO4 (Gate drive, G5), GPIO3-0 (nc).
+    # - M2: INA219 breakout 6-pin header along column E (rows 13-18:
+    #   VCC, GND, SCL, SDA, VIN-, VIN+) with PCB overhanging F-H so A-D stay
+    #   clear for jumpers. Powered at 3.3V from C3 3V3 (not 5V).
+    # - Q1: IRLZ44N N-channel logic-level MOSFET (TO-220, markings facing you,
+    #   legs G/D/S on G22/G23/G24) placed in the open bottom-right area so
+    #   multiple MOSFETs can be swapped cleanly.
+    # - Drain-side INA219 path: +5V (N+) -> R3 (47 Ohm, D21-D18) -> INA219
+    #   VIN+ (E18) -> [0.1 Ohm shunt] -> INA219 VIN- (E17) -> Q1 Drain (G23)
+    #   -> Q1 Source (G24) -> GND (M-). Placing VIN- on Drain lets the INA219
+    #   measure V_DS directly while R3 limits current safely even on a shorted
+    #   dropped MOSFET.
+    # - Gate protection: GPIO4 (G5) -> R1 (1k, I20-I22) -> Q1 Gate (G22),
+    #   with R2 (10k pull-down, H22-H24) from Gate to Source/GND.
+    # - Avoids rail hole 5 so the layout also fits the JOS 830 board.
+    lines="""\
+M1 module ESP32-C3-SuperMini GPIO5=C2 GPIO6=C3 5V=G2 GND=G3 3V3=G4 GPIO4=G5 GPIO7=nc GPIO8=nc GPIO9=nc GPIO10=nc GPIO20=nc GPIO21=nc GPIO3=nc GPIO2=nc GPIO1=nc GPIO0=nc
+M2 module INA219 VCC=E13 GND=E14 SCL=E15 SDA=E16 VIN-=E17 VIN+=E18
+Q1 mosfet IRLZ44N G=G22 D=G23 S=G24
+R1 resistor 1k 1=I20 2=I22
+R2 resistor 10k 1=H22 2=H24
+R3 resistor 47 1=D18 2=D21
+""",
+    wires="""\
+J2-N2      (C3 5V strip to +5V right rail)
+J3-M3      (C3 GND strip to GND right rail)
+H4-D13     (C3 3V3 strip to INA219 VCC strip, row 13)
+A2-A16     (C3 GPIO5 / SDA to INA219 SDA strip, row 16)
+B3-B15     (C3 GPIO6 / SCL to INA219 SCL strip, row 15)
+I5-J20     (C3 GPIO4 to R1 1k gate resistor top, row 20)
+C14-K14    (INA219 GND strip to left ground rail)
+E21-N21    (+5V right rail to R3 47 Ohm load resistor feed, row 21)
+D17-F23    (INA219 VIN- strip to MOSFET Drain strip, row 23)
+J24-M24    (MOSFET Source and R2 bottom to right ground rail)
+K24-M23    (tie left and right ground rails together)
+""",
+    links=(
+        LinkCheck("G2", "D21", True, "+5V rail reaches R3 load resistor feed"),
+        LinkCheck("D18", "E18", True, "R3 output shares row 18 strip with INA219 VIN+"),
+        LinkCheck("E17", "G23", True, "INA219 VIN- reaches MOSFET Drain (direct V_DS)"),
+        LinkCheck("G24", "G3", True, "MOSFET Source is common ground with ESP32-C3"),
+        LinkCheck("E14", "G3", True, "INA219 GND is common ground with ESP32-C3"),
+        LinkCheck("G4", "E13", True, "ESP32-C3 3V3 powers INA219 VCC"),
+        LinkCheck("C2", "E16", True, "ESP32-C3 GPIO5 reaches INA219 SDA"),
+        LinkCheck("C3", "E15", True, "ESP32-C3 GPIO6 reaches INA219 SCL"),
+        LinkCheck("G5", "I20", True, "ESP32-C3 GPIO4 reaches R1 1k gate resistor"),
+        LinkCheck("I22", "G22", True, "R1 output reaches MOSFET Gate"),
+        LinkCheck("H22", "G22", True, "R2 10k pull-down top sits on MOSFET Gate"),
+        LinkCheck("H24", "G24", True, "R2 10k pull-down bottom sits on MOSFET Source/GND"),
+        LinkCheck("G2", "G3", False, "+5V rail stays off GND"),
+        LinkCheck("G4", "G2", False, "3V3 stays isolated from +5V rail"),
+        LinkCheck("G4", "G3", False, "3V3 stays off GND"),
+        LinkCheck("C2", "C3", False, "I2C SDA and SCL are not shorted"),
+        LinkCheck("D21", "E18", False, "R3 load resistor stands between +5V and VIN+"),
+        LinkCheck("E18", "E17", False, "INA219 VIN+ and VIN- are not shorted externally"),
+        LinkCheck("G5", "G22", False, "R1 1k stands between GPIO4 and MOSFET Gate"),
+        LinkCheck("G22", "G24", False, "R2 10k stands between Gate and Source/GND"),
+        LinkCheck("G23", "G24", False, "Drain and Source are not shorted on the board"),
+    ),
+    covers=(
+        ("ESP32-C3 Super Mini", "C2", "G9"),
+        ("INA219 breakout", "E13", "H18"),
+    ),
+)
+
 CIRCUITS: dict[str, Circuit] = {
     "led-chaser": LED_CHASER,
     "ultrasonic-sensor-esp": ULTRASONIC_SENSOR_ESP,
     "ultrasonic-deyue-analyzer": ULTRASONIC_DEYUE_ANALYZER,
+    "mosfet-ina219-tester": MOSFET_INA219_TESTER,
 }
 
 

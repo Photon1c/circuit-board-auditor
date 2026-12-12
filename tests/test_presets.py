@@ -7,6 +7,7 @@ from core.nets import Netlist, breadvolt_lift, shift_placement
 from core.presets import (
     CIRCUITS,
     LED_CHASER,
+    MOSFET_INA219_TESTER,
     ULTRASONIC_DEYUE_ANALYZER,
     ULTRASONIC_SENSOR_ESP,
     incompatibility,
@@ -201,3 +202,30 @@ def test_circuit_that_does_not_fit_reports_why():
     })
     assert "power rail" in incompatibility(big, LED_CHASER)
     assert place_on(big, ULTRASONIC_SENSOR_ESP) is not None
+
+
+def test_mosfet_ina219_tester_is_selectable_and_clean():
+    assert CIRCUITS["mosfet-ina219-tester"] is MOSFET_INA219_TESTER
+    assert MOSFET_INA219_TESTER.board == "deyue_400_solderless"
+    board = Board.load(ROOT / "boards" / f"{MOSFET_INA219_TESTER.board}.json")
+    comps = parse_components(MOSFET_INA219_TESTER.lines)
+    assert [c.ref for c in comps] == ["M1", "M2", "Q1", "R1", "R2", "R3"]
+    for comp in comps:
+        for hole in comp.pins.values():
+            if hole != "nc":
+                assert board.has_hole(hole), f"{comp.ref} pin hole {hole}"
+    wires = parse_wires(MOSFET_INA219_TESTER.wires)
+    for a, b in wires:
+        assert board.has_hole(a) and board.has_hole(b)
+    nl = Netlist(board, comps, wires)
+    # Zero errors AND zero warnings (no dangling pins, no conflicts, no shorts)
+    assert run_checks(nl) == []
+    results = run_link_checks(nl, MOSFET_INA219_TESTER.links)
+    assert all(r.ok for r in results), [r for r in results if not r.ok]
+    for _label, corner_a, corner_b in MOSFET_INA219_TESTER.covers:
+        assert board.has_hole(corner_a) and board.has_hole(corner_b)
+    # Also fits the California JOS 830 board (avoids rail hole 5).
+    jos = Board.load(ROOT / "boards" / "california_jos_breadboard_870_solderless.json")
+    assert incompatibility(jos, MOSFET_INA219_TESTER) is None
+    assert place_on(jos, MOSFET_INA219_TESTER) is not None
+

@@ -30,6 +30,9 @@ PARTS: tuple[PartHelp, ...] = (
              "A cross is drawn in the anode hole and a bar in the cathode hole."),
     PartHelp("pot", "A, W, B", "P1 pot 10k A=B1 W=B2 B=nc",
              "Wire as a rheostat: A and W in series, B set to nc."),
+    PartHelp("mosfet", "G, D, S", "Q1 mosfet IRLZ44N G=G22 D=G23 S=G24",
+             "TO-220 facing the markings, legs down, left to right: "
+             "Gate, Drain (also tab), Source."),
     PartHelp("source", "+, -", "V1 source 5V +=A1 -=A17",
              "Power supply. A short between + and - is flagged."),
     PartHelp("ic", "pin numbers", "U1 ic uln2003 1=F5 2=F6 8=F12",
