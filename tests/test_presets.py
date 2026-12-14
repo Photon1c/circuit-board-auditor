@@ -213,6 +213,10 @@ def test_mosfet_ina219_tester_is_selectable_and_clean():
     m1 = comps[0]
     assert (m1.pins["GPIO5"], m1.pins["GPIO6"]) == ("C2", "C3")
     assert (m1.pins["5V"], m1.pins["GND"], m1.pins["3V3"], m1.pins["GPIO4"]) == ("H2", "H3", "H4", "H5")
+    m2 = comps[1]
+    assert (m2.pins["VCC"], m2.pins["VIN+"]) == ("E15", "E20")
+    q1 = comps[2]
+    assert (q1.pins["G"], q1.pins["D"], q1.pins["S"]) == ("G25", "G26", "G27")
     for comp in comps:
         for hole in comp.pins.values():
             if hole != "nc":
